@@ -9,7 +9,7 @@ import { HeroCarousel } from "@/app/hero-carousel";
 import { SectionHeading } from "@/app/section-heading";
 import { heroImages } from "@/app/site-data";
 import { text } from "@/lib/content";
-import { getContent } from "@/lib/data";
+import { getContent, getGallery } from "@/lib/data";
 import { versionedImageUrl } from "@/lib/image-url";
 
 export const metadata: Metadata = {
@@ -29,42 +29,37 @@ const destinationConfig = [
   {
     id: "about",
     href: "/about",
-    image: "/assets/crazy/Marwa.png",
   },
   {
     id: "gallery",
     href: "/gallery",
-    image: "/assets/crazy/celebration-1.JPEG",
   },
   {
     id: "reviews",
     href: "/reviews",
-    image: "/assets/crazy/Testimony.png",
   },
   {
     id: "pricing",
     href: "/pricing",
-    image: "/assets/crazy/pricing.jpeg",
   },
 ];
 
 export default async function HomePage() {
-  const content = getContent();
-  const versionedHeroImages = heroImages.map((image) => ({
-    ...image,
-    src: versionedImageUrl(image.src),
-  }));
-  const destinations = destinationConfig.map((item) => ({
-    ...item,
-    image: versionedImageUrl(item.image),
-    title: text(content, `home.card.${item.id}.title`),
-    alt: text(content, `home.card.${item.id}.alt`),
-    blurb: text(content, `home.card.${item.id}.blurb`),
+  const [content, gallery] = await Promise.all([
+    getContent(),
+    getGallery({ pageSize: 8, shuffleSeed: "home-images" }),
+  ]);
+  const destinations = destinationConfig.map((item, index) => ({
+      ...item,
+      image: gallery.images[index + 4]?.src ?? null,
+      title: text(content, `home.card.${item.id}.title`),
+      alt: text(content, `home.card.${item.id}.alt`),
+      blurb: text(content, `home.card.${item.id}.blurb`),
   }));
 
    return (
-       <> 
-       <HeroCarousel images={versionedHeroImages} />
+       <>
+       <HeroCarousel images={heroImages} />
 
       {/* Hero text section moved below the carousel */}
        <section className="bg-transparent px-5 py-6 sm:py-6">
@@ -75,8 +70,8 @@ export default async function HomePage() {
             <p className="mx-auto mt-6 max-w-2xl font-serif text-xs uppercase tracking-[0.21em] sm:text-sm">
              {text(content, "home.hero.tagline")}
            </p>
-            <p className="mx-auto mt-5 max-w-3xl text-base leading-7 sm:text-lg">
-             {text(content, "home.hero.body")}
+           <p className="mx-auto mt-5 max-w-3xl text-base leading-7 sm:text-lg">
+            {text(content, "home.hero.body")}
            </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild size="lg">
@@ -89,9 +84,9 @@ export default async function HomePage() {
              >
                <Link href="/contact">{text(content, "home.hero.cta.contact")}</Link>
              </Button>
-          </div>
-        </div>
-      </section>
+         </div>
+       </div>
+     </section>
        <section className="bg-transparent px-5 py-6 sm:py-6">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
@@ -107,14 +102,16 @@ export default async function HomePage() {
                 className="group overflow-hidden rounded-lg border border-border bg-background shadow-sm transition-shadow hover:shadow-lg"
               >
                 <div className="relative aspect-[16/9] w-full overflow-hidden">
-                  <Image
-                    src={item.image}
-                    alt={item.alt}
-                    fill
-                    sizes="(max-width: 640px) 100vw, 50vw"
-                    className="object-fill"
-                    loading="lazy"
-                  />
+                  {item.image && (
+                    <Image
+                      src={versionedImageUrl(item.image)}
+                      alt={item.alt}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 50vw"
+                      className="object-cover"
+                      loading="lazy"
+                    />
+                  )}
                 </div>
                 <div className="p-7">
                   <h3 className="font-script text-3xl text-primary">{item.title}</h3>

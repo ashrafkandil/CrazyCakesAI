@@ -9,8 +9,8 @@ import { SectionHeading } from "@/app/section-heading";
 import { text } from "@/lib/content";
 import { getContent, getGallery } from "@/lib/data";
 
-export function generateMetadata(): Metadata {
-  const content = getContent();
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getContent();
   return {
     title: `${text(content, "gallery.title")} | Marwa Crazy Cakes`,
     description: text(content, "gallery.description"),
@@ -42,12 +42,14 @@ export default async function GalleryPage({ searchParams }: { searchParams: Sear
   const category = params.cat && params.cat !== "all" ? params.cat : "all";
   const shuffleSeed = category === "all" ? params.shuffle || randomUUID() : undefined;
   const requestedPage = Number.parseInt(params.page ?? "", 10);
-  const gallery = getGallery({
-    category: category === "all" ? undefined : category,
-    page: Number.isFinite(requestedPage) ? requestedPage : 1,
-    shuffleSeed,
-  });
-  const content = getContent();
+  const [gallery, content] = await Promise.all([
+    getGallery({
+      category: category === "all" ? undefined : category,
+      page: Number.isFinite(requestedPage) ? requestedPage : 1,
+      shuffleSeed,
+    }),
+    getContent(),
+  ]);
   const labels = {
     close: text(content, "gallery.closeImage"),
     previous: text(content, "gallery.previousImage"),

@@ -4,6 +4,7 @@ import { ImagePlus, Sparkles, AlertCircle } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { sendTelegramFromClient, type TelegramClientSettings } from "@/lib/telegram-client";
 import {
   QUOTE_DRAFT_EVENT,
   clearQuoteDraft,
@@ -24,7 +25,7 @@ const EMPTY_FORM: FormState = {
   theme: "",
 };
 
-export function ContactForm({ eventTypes = [], email }: { eventTypes?: string[]; email: string }) {
+export function ContactForm({ eventTypes = [], telegramSettings, adminEmail }: { eventTypes?: string[]; telegramSettings: TelegramClientSettings; adminEmail: string }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
@@ -63,7 +64,7 @@ export function ContactForm({ eventTypes = [], email }: { eventTypes?: string[];
   }
 
   // No backend or paid email service needed: open the visitor's email app with the inquiry.
-  // Also send SMS notification to admin if enabled.
+  // Send the alert directly to Telegram using settings loaded from Turso.
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const subject = `Cake inquiry: ${form.eventType} on ${form.eventDate}`;
@@ -80,26 +81,27 @@ export function ContactForm({ eventTypes = [], email }: { eventTypes?: string[];
       form.theme,
     ].join("\n");
 
-    // Send email via mailto
-    window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-    // Also send SMS notification to admin if SMS notifications are enabled
+    // Send the Telegram alert before opening the mail app, which can background this page.
     try {
-      const response = await fetch("/api/contact/sms-notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name,
-          eventType: form.eventType,
-          eventDate: form.eventDate,
-        }),
-      });
-      if (!response.ok) {
-        console.warn("Failed to send SMS notification");
+      const sent = await sendTelegramFromClient(
+        telegramSettings,
+        "contact",
+        [
+          "New custom quote inquiry",
+          `Name: ${form.name}`,
+          `Event: ${form.eventType}`,
+          `Date: ${form.eventDate}`,
+          "Check the contact email for the full inquiry.",
+        ].join("\n"),
+      );
+      if (!sent && telegramSettings.enabled && telegramSettings.contactEnabled) {
+        console.warn("Failed to send notification");
       }
-    } catch (error) {
-      console.warn("SMS notification failed:", error);
+    } catch {
+      console.warn("Notification request failed");
     }
+
+    window.location.href = `mailto:${adminEmail || "fcabakery@gmail.com"}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
     clearQuoteDraft();
     setSubmitted(true);

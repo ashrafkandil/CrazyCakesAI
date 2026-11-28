@@ -101,8 +101,8 @@ A free, talking AI assistant lives in the bottom-right corner of every page. Vis
 speak (English or Arabic), and it answers out loud, opens the right gallery category or page, and
 pre-fills the quote form. It is powered by Google Gemini's free tier; voice and the avatar run in the browser.
 
-1. Get a free key at <https://aistudio.google.com/apikey>.
-2. `cp .env.example .env.local` and set `GEMINI_API_KEY`.
+1. Set a valid Gemini key in the Turso `content` row whose key is `GEMINI_API_KEY`.
+2. `cp .env.example .env.local` and configure the Turso connection in `.env.local`.
 3. `bun install && bun run db:seed && bun run dev`, then open <http://localhost:3000> in Chrome or Edge.
 
 Full details: [docs/ai-avatar.md](docs/ai-avatar.md).

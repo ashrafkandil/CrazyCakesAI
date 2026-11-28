@@ -1,7 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -30,9 +30,9 @@ async function approveReview(id: number): Promise<ApproveAction> {
   return { id, success: data.ok, message: data.message };
 }
 
-async function deleteReview(id: number): Promise<ApproveAction> {
-  const response = await fetch(`/api/reviews/${id}`, {
-    method: "DELETE",
+async function rejectReview(id: number): Promise<ApproveAction> {
+  const response = await fetch(`/api/reviews/${id}/reject`, {
+    method: "POST",
   });
   const data = await response.json();
   return { id, success: data.ok, message: data.message };
@@ -46,16 +46,31 @@ export default function AdminReviewsPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
-  const ADMIN_PASSWORD = "crazycakes13";
+  useEffect(() => {
+    fetch("/api/admin/session")
+      .then((response) => response.json())
+      .then((data: { authenticated: boolean }) => {
+        if (data.authenticated) {
+          setAuthenticated(true);
+          void loadPendingReviews();
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (password === ADMIN_PASSWORD) {
-      setAuthenticated(true);
-      await loadPendingReviews();
-    } else {
-      setError("Incorrect password");
+    const response = await fetch("/api/admin/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (!response.ok) {
+      setError("Sign-in failed. Check the password and admin server configuration.");
+      return;
     }
+    setAuthenticated(true);
+    await loadPendingReviews();
   }
 
   async function loadPendingReviews() {
@@ -63,8 +78,17 @@ export default function AdminReviewsPage() {
     setError(null);
     try {
       const response = await fetch("/api/reviews/pending");
-      const data = await response.json();
-      setPending(data.reviews || []);
+      const data: unknown = await response.json();
+      if (
+        !response.ok ||
+        !data ||
+        typeof data !== "object" ||
+        !("reviews" in data) ||
+        !Array.isArray(data.reviews)
+      ) {
+        throw new Error("Invalid pending reviews response");
+      }
+      setPending(data.reviews as PendingReview[]);
     } catch {
       setError("Failed to load pending reviews");
     } finally {
@@ -87,11 +111,11 @@ export default function AdminReviewsPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    const result = await deleteReview(id);
+  async function handleReject(id: number) {
+    const result = await rejectReview(id);
     if (result.success) {
       setPending((current) => current.filter((r) => r.id !== id));
-      showToast(result.message || "Review deleted successfully", "success");
+      showToast(result.message || "Review rejected", "success");
     } else {
       showToast(result.message || "Failed to delete review", "error");
     }
@@ -179,8 +203,8 @@ export default function AdminReviewsPage() {
               <Button size="sm" onClick={() => handleApprove(review.id)}>
                 Approve
               </Button>
-              <Button size="sm" variant="destructive" onClick={() => handleDelete(review.id)}>
-                Delete
+              <Button size="sm" variant="destructive" onClick={() => handleReject(review.id)}>
+                Reject
               </Button>
             </div>
           </Card>

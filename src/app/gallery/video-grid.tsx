@@ -40,16 +40,7 @@ export function VideoGrid({ videos, labels }: { videos: GalleryVideo[]; labels: 
             onClick={() => setActiveIndex(index)}
             className="group relative aspect-[4/3] overflow-hidden rounded-lg border-2 border-foreground/70 bg-muted text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-[0.08]"
-              style={{
-                backgroundImage: "url('/assets/crazy/logo.png')",
-                backgroundPosition: "center",
-                backgroundRepeat: "repeat",
-                backgroundSize: "64px 64px",
-              }}
-            />
+            <span aria-hidden="true" className="gallery-tile-watermark" />
             <video
               src={video.src}
               aria-label={video.title}

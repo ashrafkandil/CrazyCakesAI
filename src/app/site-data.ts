@@ -8,17 +8,11 @@ export const navigation = [
 ] as const;
 
 export const heroImages = [
-  { src: "/assets/crazy/hero-1.jpg", alt: "Jaw-dropping sculpted cake masterpiece" },
-  {
-    src: "/assets/crazy/hero-2.jpg",
-    alt: "Sophisticated multi-tiered wedding cake with edible flowers",
-  },
-  { src: "/assets/crazy/hero-3.jpg", alt: "Whimsical sculpted cake with playful design" },
-  {
-    src: "/assets/crazy/hero-4.jpg",
-    alt: "Fine edible detailing with sugar flowers and gold leaf",
-  },
-];
+  { src: "/assets/crazy/hero-1.jpg", alt: "Sculpted cake masterpiece" },
+  { src: "/assets/crazy/hero-2.jpg", alt: "Decorated wedding cake" },
+  { src: "/assets/crazy/hero-3.jpg", alt: "Whimsical custom cake" },
+  { src: "/assets/crazy/hero-4.jpg", alt: "Handcrafted sugar flowers" },
+] as const;
 
 export const socialLinks = [
   { label: "Instagram", href: "https://www.instagram.com/marwacrazycakes/" },

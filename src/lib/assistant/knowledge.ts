@@ -1,35 +1,42 @@
 import { getContent, getEventTypes, getTestimonials } from "@/lib/data";
-import { getDb } from "@/lib/db";
+import { query } from "@/lib/db";
 import { ASSISTANT_NAME, SITE_PAGES } from "@/lib/assistant/shared";
 
 export type AssistantCategory = { slug: string; title: string };
 
-export function getAssistantCategories(): AssistantCategory[] {
-  return getDb()
-    .prepare("SELECT slug, title FROM categories ORDER BY sort, id")
-    .all() as AssistantCategory[];
+export async function getAssistantCategories(): Promise<AssistantCategory[]> {
+  const result = await query(
+    "SELECT slug, title FROM categories ORDER BY sort, id"
+  );
+  return result.rows.map(row => {
+    const r = row as Record<string, string>;
+    return {
+      slug: r['slug']!,
+      title: r['title']!,
+    };
+  });
 }
 
-export function getAssistantEventTypes(): string[] {
+export async function getAssistantEventTypes(): Promise<string[]> {
   return getEventTypes();
 }
 
 const PRICE_ITEMS = ["custom", "sculpted", "wedding", "cupcakes"] as const;
 
 /** Business facts pulled from the site's own SQLite content, so answers match the website. */
-function knowledgePack(): string {
-  const content = getContent();
+async function knowledgePack(): Promise<string> {
+  const content = await getContent();
   const get = (key: string) => content[key] ?? "";
 
   const prices = PRICE_ITEMS.map(
     (item) => `- ${get(`pricing.item.${item}.label`)}: ${get(`pricing.item.${item}.price`)}`,
   ).join("\n");
 
-  const categories = getAssistantCategories()
+  const categories = (await getAssistantCategories())
     .map((category) => `- ${category.title} (slug: ${category.slug})`)
     .join("\n");
 
-  const reviews = getTestimonials()
+  const reviews = (await getTestimonials())
     .slice(0, 5)
     .map((review) => `- "${review.quote.slice(0, 180)}" — ${review.author}`)
     .join("\n");
@@ -57,13 +64,13 @@ ${get("contact.responseNote")}
 ${categories}
 
 ## Event types on the quote form
-${getEventTypes().join(", ")}
+${(await getEventTypes()).join(", ")}
 
 ## A few client reviews
 ${reviews}`;
 }
 
-export function buildSystemPrompt({ page, lang }: { page: string; lang: "en" | "ar" }): string {
+export async function buildSystemPrompt({ page, lang }: { page: string; lang: "en" | "ar" }): Promise<string> {
   const now = new Date();
   const isoDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
   const longDate = new Intl.DateTimeFormat("en-US", {
@@ -78,7 +85,7 @@ You help visitors explore cakes, understand starting prices, and request a custo
 Today is ${longDate} (${isoDate}). The visitor is currently on page "${page}".
 The visitor's interface language is ${lang === "ar" ? "Arabic" : "English"}; always reply in the language of the visitor's latest message.
 
-${knowledgePack()}
+${await knowledgePack()}
 
 ## Website pages you can open
 ${pages}

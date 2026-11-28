@@ -12,6 +12,7 @@ import {
   type QuoteDraft,
   type QuoteField,
 } from "@/lib/assistant/shared";
+import { loadGeminiApiKey } from "@/lib/gemini-key";
 
 /**
  * POST /api/assistant — the AI avatar's brain.
@@ -293,11 +294,11 @@ function errorResponse(status: number, error: string, failures: string[] = []) {
 }
 
 export async function POST(request: Request) {
-  const apiKey = process.env["GEMINI_API_KEY"]?.trim();
+  const apiKey = await loadGeminiApiKey();
   if (!apiKey) {
     return errorResponse(
       503,
-      "The assistant isn't set up yet. Add GEMINI_API_KEY to .env.local and restart the dev server.",
+      "The assistant isn't configured. Add a valid GEMINI_API_KEY value to the Turso content table.",
     );
   }
 
@@ -339,8 +340,11 @@ export async function POST(request: Request) {
     });
   }
 
-  const categories = getAssistantCategories();
-  const eventTypes = getAssistantEventTypes();
+  const [categories, eventTypes, systemPrompt] = await Promise.all([
+    getAssistantCategories(),
+    getAssistantEventTypes(),
+    buildSystemPrompt({ page: parsed.data.page ?? "/", lang: parsed.data.lang ?? "en" }),
+  ]);
   const categoryTitles = new Map(categories.map((item) => [item.slug, item.title]));
   const generationConfig = {
     temperature: 0.5,
@@ -355,10 +359,7 @@ export async function POST(request: Request) {
     systemInstruction: {
       parts: [
         {
-          text: buildSystemPrompt({
-            page: parsed.data.page ?? "/",
-            lang: parsed.data.lang ?? "en",
-          }),
+          text: systemPrompt,
         },
       ],
     },
@@ -386,7 +387,7 @@ export async function POST(request: Request) {
     if (isKeyProblem(result.status, result.message)) {
       return errorResponse(
         502,
-        "Gemini rejected the API key. Check GEMINI_API_KEY in .env.local and restart the dev server.",
+        "Gemini rejected the API key stored in Turso. Update the GEMINI_API_KEY content row and restart the app server.",
         failures,
       );
     }
@@ -413,12 +414,12 @@ type HealthResult =
 
 export async function GET(request: Request) {
   if (!IS_DEV) return errorResponse(404, "Not found.");
-  const apiKey = process.env["GEMINI_API_KEY"]?.trim();
+  const apiKey = await loadGeminiApiKey();
   if (!apiKey) {
     return Response.json({
       ok: false,
       keyConfigured: false,
-      hint: "Add GEMINI_API_KEY=your-key to .env.local, then stop and restart `bun run dev`.",
+      hint: "Add a valid GEMINI_API_KEY value to the Turso content table, then restart the app server.",
     });
   }
   const forced = new URL(request.url).searchParams.get("model");

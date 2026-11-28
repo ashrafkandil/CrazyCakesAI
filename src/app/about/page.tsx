@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/app/section-heading";
 import { text } from "@/lib/content";
 import { getContent } from "@/lib/data";
-import { versionedImageUrl } from "@/lib/image-url";
 
 export const metadata: Metadata = {
   title: "About Us | Marwa Crazy Cakes",
@@ -15,8 +14,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
 };
 
-export default function AboutPage() {
-  const content = getContent();
+export default async function AboutPage() {
+  const content = await getContent();
 
   return (
     <section className="bg-transparent px-5 py-20 sm:py-28">
@@ -35,7 +34,7 @@ export default function AboutPage() {
           </div>
           <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg border-8 border-background shadow-lg">
             <Image
-              src={versionedImageUrl("/assets/crazy/Marwa.png")}
+              src="/assets/crazy/Marwa.png"
               alt={text(content, "about.imageAlt")}
               fill
               sizes="(max-width: 768px) 90vw, 40vw"
