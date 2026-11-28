@@ -1,13 +1,18 @@
-import { getDb, getWritableDb } from "./db";
-import { getContent } from "./data";
+import { query, execute } from "./db";
+import { sendTelegramNotification } from "@/lib/telegram-notifications";
+import {
+  getEmailConfig,
+  getEmailNotificationsEnabled,
+  getContent
+} from "./data";
 
 export type ContactInfo = {
   email: string;
   phone: string;
 };
 
-export function getContactInfo(): ContactInfo {
-  const content = getContent();
+export async function getContactInfo(): Promise<ContactInfo> {
+  const content = await getContent();
   return {
     email: content["contact.email"] ?? "",
     phone: content["contact.phoneHref"] ?? content["contact.phone"] ?? "",
@@ -33,7 +38,7 @@ Review Details:
 - Quote: "${data.quote}"
 
 Approve this review at: /admin/reviews
-(Enter password: crazycakes13)
+(Sign in to moderate this review.)
 
 ---
 Marwa Crazy Cakes Review Notification`;
@@ -41,55 +46,35 @@ Marwa Crazy Cakes Review Notification`;
 }
 
 /**
- * Format the review notification SMS.
+ * Format the review notification sent to Telegram.
  */
-export function formatNotificationSMS(data: { author: string; reviewId: number }): string {
-  return `New review: "${data.author}" (ID: ${data.reviewId}). Visit /admin/reviews to approve.`;
-}
-
-/**
- * Check if SMS notifications are enabled in settings.
- */
-export function shouldSendSms(): boolean {
-  const db = getDb();
-  try {
-    const row = db
-      .prepare(
-        "SELECT value FROM content WHERE key = 'settings.sms_notifications' LIMIT 1",
-      )
-      .get() as { value: string } | undefined;
-    return row?.value === "1";
-  } catch {
-    return true; // Default to true for safety
-  }
+export function formatNotificationTelegram(data: { author: string; rating: number; reviewId: number }): string {
+  return [
+    "New review awaiting approval",
+    `Author: ${data.author}`,
+    `Rating: ${"★".repeat(data.rating)}`,
+    `Review ID: ${data.reviewId}`,
+    "Open /admin/reviews to moderate.",
+  ].join("\n");
 }
 
 /**
  * Check if Email notifications are enabled in settings.
  */
-export function shouldSendEmail(): boolean {
-  const db = getDb();
+export async function shouldSendEmail(): Promise<boolean> {
   try {
-    const row = db
-      .prepare(
-        "SELECT value FROM content WHERE key = 'settings.email_notifications' LIMIT 1",
-      )
-      .get() as { value: string } | undefined;
-    return row?.value === "1";
+    const row = await query(
+      "SELECT value FROM content WHERE key = 'settings.email_notifications' LIMIT 1",
+    );
+    const firstRow = row.rows[0] as Record<string, string> | undefined;
+    return firstRow?.['value'] === "1";
   } catch {
     return true; // Default to true for safety
   }
 }
 
 /**
- * Send notification via email and SMS when a new review is submitted.
- * This uses environment variables for:
- * - EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS (SMTP)
- * - TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE (for SMS)
- * If these are not configured, notifications are logged to console.
- *
- * Install dependencies if needed:
- * - npm install nodemailer twilio
+ * Send email (when configured) and a Telegram notification according to Turso settings.
  */
 export async function notifyNewReview(data: {
   author: string;
@@ -97,30 +82,30 @@ export async function notifyNewReview(data: {
   quote: string;
   reviewId: number;
 }): Promise<void> {
-  const contact = getContactInfo();
+  const contact = await getContactInfo();
   const email = formatNotificationEmail(data);
-  const sms = formatNotificationSMS(data);
-  const smsEnabled = shouldSendSms();
-  const emailEnabled = shouldSendEmail();
+  const emailEnabled = await shouldSendEmail();
+
+  // SMTP credentials and connection settings are read from the Turso content table.
+  const emailConfig = await getEmailConfig();
 
   // Send email via SMTP (if configured and email notifications enabled)
-  const emailHost = process.env["EMAIL_HOST"];
-  if (emailHost && contact.email && emailEnabled) {
+  if (emailConfig.host && emailConfig.user && emailConfig.pass && emailEnabled) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       // @ts-ignore - nodemailer is an optional dependency
       const nodemailer = await import("nodemailer");
       const transporter = nodemailer.createTransport({
-        host: emailHost,
-        port: Number(process.env["EMAIL_PORT"]) || 587,
-        secure: process.env["EMAIL_PORT"] === "465",
+        host: emailConfig.host,
+        port: emailConfig.port,
+        secure: emailConfig.port === 465,
         auth: {
-          user: process.env["EMAIL_USER"],
-          pass: process.env["EMAIL_PASS"],
+          user: emailConfig.user,
+          pass: emailConfig.pass,
         },
       });
       await transporter.sendMail({
-        from: process.env["EMAIL_USER"],
+        from: emailConfig.user,
         to: contact.email,
         subject: "New Review Submitted - Marwa Crazy Cakes",
         text: email,
@@ -130,48 +115,17 @@ export async function notifyNewReview(data: {
     }
   }
 
-  // Send SMS via Twilio (if configured and SMS notifications enabled)
-  const accountSid = process.env["TWILIO_ACCOUNT_SID"];
-  if (accountSid && contact.phone && smsEnabled) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      // @ts-ignore - twilio is an optional dependency
-      const twilio = await import("twilio");
-      const client = twilio(accountSid, process.env["TWILIO_AUTH_TOKEN"]);
-      await client.messages.create({
-        body: sms,
-        from: process.env["TWILIO_PHONE"],
-        to: contact.phone,
-      });
-    } catch (error) {
-      console.error("Failed to send review notification SMS:", error);
-    }
-  }
-
-  // Fallback: log to console if no notification method configured
-  if (!emailHost || !accountSid || (!smsEnabled && !emailEnabled)) {
-    console.log("=== New Review Notification ===");
-    console.log(email);
-    if (accountSid && smsEnabled) {
-      console.log("SMS: " + sms);
-    } else if (!smsEnabled) {
-      console.log("(SMS disabled via settings)");
-    } else {
-      console.log("(SMS not configured)");
-    }
-    if (!emailEnabled) {
-      console.log("(Email disabled via settings)");
-    } else if (!emailHost) {
-      console.log("(Email not configured)");
-    }
-    console.log("===============================");
+  try {
+    await sendTelegramNotification("review", formatNotificationTelegram(data));
+  } catch {
+    console.error("Telegram review notification failed.");
   }
 }
 
 /**
  * Get pending (unpublished) reviews.
  */
-export function getPendingReviews(): Array<{
+export async function getPendingReviews(): Promise<Array<{
   id: number;
   author: string;
   initials: string;
@@ -179,31 +133,38 @@ export function getPendingReviews(): Array<{
   quote: string;
   rating: number;
   sort: number;
-}> {
-  const db = getDb();
-  return db
-    .prepare(
-      "SELECT id, author, initials, review_date, quote, rating, sort FROM testimonials WHERE published = 0 ORDER BY id",
-    )
-    .all() as Array<{
-      id: number;
-      author: string;
-      initials: string;
-      review_date: string;
-      quote: string;
-      rating: number;
-      sort: number;
-    }>;
+}>> {
+  const result = await query(
+    "SELECT id, author, initials, review_date, quote, rating, sort FROM testimonials WHERE published = 0 ORDER BY id",
+  );
+  return result.rows.map(row => ({
+    id: (row as Record<string, unknown>)['id'] as number,
+    author: (row as Record<string, unknown>)['author'] as string,
+    initials: (row as Record<string, unknown>)['initials'] as string,
+    review_date: (row as Record<string, unknown>)['review_date'] as string,
+    quote: (row as Record<string, unknown>)['quote'] as string,
+    rating: (row as Record<string, unknown>)['rating'] as number,
+    sort: (row as Record<string, unknown>)['sort'] as number,
+  }));
 }
 
 /**
  * Approve a pending review by setting published = 1.
  */
-export function approveReview(id: number): boolean {
-  const db = getWritableDb();
+export async function approveReview(id: number): Promise<boolean> {
   try {
-    const info = db.prepare("UPDATE testimonials SET published = 1 WHERE id = ?").run(id);
-    return info.changes > 0;
+    const result = await execute("UPDATE testimonials SET published = 1 WHERE id = ?", [id]);
+    return (result as { rowsAffected: number }).rowsAffected > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Rejects a review without discarding its record. published=-1 is retained for moderation history. */
+export async function rejectReview(id: number): Promise<boolean> {
+  try {
+    const result = await execute("UPDATE testimonials SET published = -1 WHERE id = ? AND published = 0", [id]);
+    return (result as { rowsAffected: number }).rowsAffected > 0;
   } catch {
     return false;
   }
@@ -212,18 +173,11 @@ export function approveReview(id: number): boolean {
 /**
  * Delete a review permanently.
  */
-export function deleteReview(id: number): boolean {
-  const db = getWritableDb();
+export async function deleteReview(id: number): Promise<boolean> {
   try {
-    const info = db.prepare("DELETE FROM testimonials WHERE id = ?").run(id);
-    return info.changes > 0;
+    const result = await execute("DELETE FROM testimonials WHERE id = ?", [id]);
+    return (result as { rowsAffected: number }).rowsAffected > 0;
   } catch {
     return false;
   }
 }
-
-/**
- * Admin page password for review approval.
- * In production, this should come from a secure environment variable.
- */
-export const ADMIN_PASSWORD = "crazycakes13";

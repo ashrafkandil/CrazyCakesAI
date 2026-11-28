@@ -14,7 +14,7 @@ import { ContactForm } from "@/app/contact/contact-form";
 import { SectionHeading } from "@/app/section-heading";
 import { SocialLinks } from "@/app/social-links";
 import { text } from "@/lib/content";
-import { getContent, getEventTypes } from "@/lib/data";
+import { getContent, getEventTypes, getTelegramClientSettings } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Contact | Marwa Crazy Cakes",
@@ -23,9 +23,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
-  const content = getContent();
-  const eventTypes = getEventTypes();
+export default async function ContactPage() {
+  const [content, eventTypes, telegramSettings] = await Promise.all([
+    getContent(),
+    getEventTypes(),
+    getTelegramClientSettings(),
+  ]);
 
   return (
     <section className="bg-transparent px-5 py-20 sm:py-28">
@@ -38,7 +41,11 @@ export default function ContactPage() {
           {text(content, "contact.intro")}
         </p>
         <div className="mt-14 grid gap-12 lg:grid-cols-[1.3fr_.7fr]">
-          <ContactForm eventTypes={eventTypes} email={text(content, "contact.email")} />
+          <ContactForm
+            eventTypes={eventTypes}
+            adminEmail={content["contact.email"] ?? "fcabakery@gmail.com"}
+            telegramSettings={telegramSettings}
+          />
           <aside>
             <h2 className="font-serif text-2xl font-semibold text-primary">
               {text(content, "contact.sidebarHeading")}
@@ -74,7 +81,7 @@ export default function ContactPage() {
 
             <div className="mt-10 space-y-4">
               <h3 className="flex items-center gap-3 font-serif text-xl font-semibold">
-                <Download className="h-5 w-5 text-primary" /> {text(content, "contact.appHeading")}
+                <Download className="h-5 w-5 shrink-0 text-primary" /> {text(content, "contact.appHeading")}
               </h3>
               <p className="text-sm text-muted-foreground">{text(content, "contact.appBody")}</p>
               <div className="flex flex-col gap-3 sm:flex-row">

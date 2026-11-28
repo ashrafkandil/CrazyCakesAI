@@ -15,7 +15,7 @@ function linkClass(isActive: boolean) {
   }`;
 }
 
-export function SiteHeader({ logoSrc }: { logoSrc: string }) {
+export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -51,7 +51,7 @@ export function SiteHeader({ logoSrc }: { logoSrc: string }) {
           className="absolute left-1/2 top-1 -translate-x-1/2 rounded-full"
         >
           <Image
-            src={logoSrc}
+            src="/assets/crazy/logo.png"
             alt="Marwa Crazy Cakes"
             width={84}
             height={84}
@@ -70,6 +70,9 @@ export function SiteHeader({ logoSrc }: { logoSrc: string }) {
               {item.label}
             </Link>
           ))}
+          <Link href="/settings/theme" className={linkClass(isActive("/settings/theme"))}>
+            Theme
+          </Link>
         </div>
         <Button
           variant="ghost"
@@ -95,6 +98,14 @@ export function SiteHeader({ logoSrc }: { logoSrc: string }) {
               {item.label}
             </Link>
           ))}
+          <Link
+            href="/settings/theme"
+            className={`border-b border-border/70 py-3 text-left text-sm ${
+              isActive("/settings/theme") ? "font-medium text-primary" : "text-foreground"
+            }`}
+          >
+            Choose a theme
+          </Link>
         </div>
       )}
     </header>

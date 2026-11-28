@@ -5,8 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/app/section-heading";
 import { text } from "@/lib/content";
-import { getContent } from "@/lib/data";
-import { versionedImageUrl } from "@/lib/image-url";
+import { getContent, getPricingImageUrl } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Pricing | Marwa Crazy Cakes",
@@ -15,8 +14,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-export default function PricingPage() {
-  const content = getContent();
+export default async function PricingPage() {
+  const [content, pricingImage] = await Promise.all([
+    getContent(),
+    getPricingImageUrl(),
+  ]);
   const priceItems = ["custom", "sculpted", "wedding", "cupcakes"] as const;
 
   return (
@@ -49,14 +51,16 @@ export default function PricingPage() {
             </div>
           </div>
           <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg shadow-lg">
-            <Image
-              src={versionedImageUrl("/assets/crazy/pricing.jpeg")}
-              alt={text(content, "pricing.imageAlt")}
-              fill
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-cover"
-              loading="lazy"
-            />
+            {pricingImage && (
+              <Image
+                src={pricingImage}
+                alt={text(content, "pricing.imageAlt")}
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover"
+                loading="lazy"
+              />
+            )}
           </div>
         </div>
       </div>

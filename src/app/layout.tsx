@@ -5,7 +5,6 @@ import { ThemeProvider } from "@/lib/theme-context";
 import { AvatarWidget } from "@/app/assistant/avatar-widget";
 import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
-import { versionedImageUrl } from "@/lib/image-url";
 
 import "./globals.css";
 
@@ -24,7 +23,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -36,8 +35,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body className="bg-background text-foreground">
-        <ThemeProvider>
-          <SiteHeader logoSrc={versionedImageUrl("/assets/crazy/logo.png")} />
+        <ThemeProvider appId="web">
+          <SiteHeader />
           <main className="overflow-x-hidden pt-[76px] sm:pt-[88px]">{children}</main>
           <SiteFooter />
           <AvatarWidget />

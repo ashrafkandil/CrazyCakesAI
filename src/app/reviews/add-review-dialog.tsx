@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { sendTelegramFromClient, type TelegramClientSettings } from "@/lib/telegram-client";
 
 type AddReviewDialogProps = {
   trigger: React.ReactNode;
+  telegramSettings: TelegramClientSettings;
 };
 
-export function AddReviewDialog({ trigger }: AddReviewDialogProps) {
+export function AddReviewDialog({ trigger, telegramSettings }: AddReviewDialogProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [rating, setRating] = useState(5);
@@ -66,6 +68,21 @@ export function AddReviewDialog({ trigger }: AddReviewDialogProps) {
         const data = await response.json().catch(() => ({}));
         setError((data as { error?: string }).error ?? "Could not save your review. Please try again.");
         return;
+      }
+      const result = await response.json().catch(() => ({})) as { id?: number };
+      const sent = await sendTelegramFromClient(
+        telegramSettings,
+        "review",
+        [
+          "New review awaiting approval",
+          `Author: ${trimmedName}`,
+          `Rating: ${"★".repeat(rating)}`,
+          ...(result.id ? [`Review ID: ${result.id}`] : []),
+          "Open /admin/reviews to moderate.",
+        ].join("\n"),
+      );
+      if (!sent && telegramSettings.enabled && telegramSettings.reviewEnabled) {
+        console.warn("Failed to send review notification");
       }
       setDone(true);
     } catch {

@@ -36,14 +36,14 @@ const variants = {
   pill: "inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium transition-colors hover:border-primary hover:text-primary",
 };
 
-export function SocialLinks({
+export async function SocialLinks({
   variant = "circle",
   className = "",
 }: {
   variant?: keyof typeof variants;
   className?: string;
 }) {
-  const socialLinks = getSocialLinks();
+  const socialLinks = await getSocialLinks();
 
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>

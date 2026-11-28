@@ -4,8 +4,7 @@ import Image from "next/image";
 import { AddReviewDialog } from "@/app/reviews/add-review-dialog";
 import { Button } from "@/components/ui/button";
 import { text } from "@/lib/content";
-import { getContent, getTestimonials } from "@/lib/data";
-import { versionedImageUrl } from "@/lib/image-url";
+import { getContent, getTestimonials, getTelegramClientSettings } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Reviews & Testimonials | Marwa Crazy Cakes",
@@ -14,16 +13,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/reviews" },
 };
 
-export default function ReviewsPage() {
-  const content = getContent();
-  const testimonials = getTestimonials();
+export default async function ReviewsPage() {
+  const [content, testimonials, telegramSettings] = await Promise.all([
+    getContent(),
+    getTestimonials(),
+    getTelegramClientSettings(),
+  ]);
 
   return (
     <>
       <section className="relative flex min-h-80 items-center justify-center overflow-hidden px-5 py-20 text-primary-foreground">
         <Image
-          src={versionedImageUrl("/assets/crazy/Testimony.png")}
-          alt="Celebrating excellence in cake artistry"
+          src="/assets/crazy/Testimony.png"
+          alt={text(content, "reviews.hero.title")}
           fill
           sizes="100vw"
           className="object-cover"
@@ -37,7 +39,7 @@ export default function ReviewsPage() {
              {text(content, "reviews.hero.subtitle")}
            </p>
            <p className="mt-6 text-lg text-primary">{text(content, "reviews.hero.body")}</p>
-        </header>
+         </header>
       </section>
       <section className="bg-transparent px-5 py-20 sm:py-28">
         <div className="mx-auto max-w-6xl">
@@ -73,7 +75,7 @@ export default function ReviewsPage() {
                   </span>
                 </div>
                 <p className="mt-5 text-sm italic leading-7 text-muted-foreground">
-                  “{review.quote}”
+                  "{review.quote}"
                 </p>
               </article>
             ))}
@@ -89,6 +91,7 @@ export default function ReviewsPage() {
               </a>
             </Button>
             <AddReviewDialog
+              telegramSettings={telegramSettings}
               trigger={
                 <Button variant="secondary" type="button">
                   Add a review

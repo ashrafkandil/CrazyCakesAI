@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { db, query, execute } from "@/lib/db";
 import type { SiteContent } from "@/lib/content";
 import { versionedImageUrl } from "@/lib/image-url";
 
@@ -105,7 +105,6 @@ function clampPage(value: number | undefined, pageCount: number) {
   if (!Number.isFinite(value) || !value || value < 1) return 1;
   return Math.min(Math.floor(value), pageCount);
 }
-
 function shuffleImages<T>(items: T[], seed: string) {
   let state = 2166136261;
   for (const character of seed) {
@@ -128,32 +127,29 @@ function shuffleImages<T>(items: T[], seed: string) {
   return shuffled;
 }
 
-export function getGallery(
+export async function getGallery(
   options: {
     category?: string | undefined;
     page?: number | undefined;
     pageSize?: number | undefined;
     shuffleSeed?: string | undefined;
   } = {},
-): GalleryPage {
-  const db = getDb();
+): Promise<GalleryPage> {
   const pageSize = Math.max(1, options.pageSize ?? 6);
   const category = options.category && options.category !== "all" ? options.category : null;
 
-  const categories = db
-    .prepare("SELECT id, slug, title, sort FROM categories ORDER BY sort")
-    .all() as GalleryCategory[];
+  const categoriesResult = await query("SELECT id, slug, title, sort FROM categories ORDER BY sort, id");
+  const categories = categoriesResult.rows as unknown as GalleryCategory[];
 
   const where = category ? "c.slug = ?" : "";
   const params = category ? [category] : [];
 
-  const total = (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM images i JOIN categories c ON c.id = i.category_id ${where ? `WHERE ${where}` : ""}`,
-      )
-      .get(...params) as { n: number }
-  ).n;
+  const totalResult = await query(
+    `SELECT COUNT(*) AS n FROM images i JOIN categories c ON c.id = i.category_id ${where ? `WHERE ${where}` : ""}`,
+    params
+  );
+  const totalRow = totalResult.rows[0] as unknown as { n: number } | undefined;
+  const total = totalRow?.n || 0;
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = clampPage(options.page, pageCount);
@@ -163,9 +159,12 @@ export function getGallery(
     FROM images i JOIN categories c ON c.id = i.category_id
     ${where ? `WHERE ${where}` : ""}
     ORDER BY i.sort, i.id`;
-  const allRows = category
-    ? (db.prepare(`${imageQuery} LIMIT ? OFFSET ?`).all(...params, pageSize, offset) as ImageRow[])
-    : (db.prepare(imageQuery).all() as ImageRow[]);
+
+  const allRowsResult = category
+    ? await query(`${imageQuery} LIMIT ? OFFSET ?`, [...params, pageSize, offset])
+    : await query(imageQuery);
+
+  const allRows = allRowsResult.rows as unknown as ImageRow[];
   const rows = category
     ? allRows
     : shuffleImages(allRows, options.shuffleSeed ?? "gallery-default").slice(
@@ -185,14 +184,13 @@ export function getGallery(
     categoryTitle: row.title,
   }));
 
-  const videoRows = db
-    .prepare(
-      `SELECT v.id, v.src, v.title, v.sort, c.title AS categoryTitle
-       FROM videos v JOIN categories c ON c.id = v.category_id
-       ${where ? `WHERE ${where}` : ""}
-       ORDER BY v.sort, v.id`,
-    )
-    .all(...params) as VideoRow[];
+  const videoRowsResult = await query(
+    `SELECT v.id, v.src, v.title, v.sort, c.title AS categoryTitle
+     FROM videos v JOIN categories c ON c.id = v.category_id
+     ORDER BY v.sort, v.id`,
+    []
+  );
+  const videoRows = videoRowsResult.rows as unknown as VideoRow[];
 
   const videos: GalleryVideo[] = videoRows.map((row) => ({
     id: row.id,
@@ -214,13 +212,21 @@ export function getGallery(
   };
 }
 
-export function getTestimonials(): Testimonial[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      "SELECT id, author, initials, review_date, quote, rating FROM testimonials WHERE published = 1 ORDER BY sort, id",
-    )
-    .all() as TestimonialRow[];
+/** Returns the exact pricing photo URL stored in the gallery database row. */
+export async function getPricingImageUrl(): Promise<string | null> {
+  const result = await query(
+    "SELECT src FROM images WHERE lower(src) LIKE ? ORDER BY id LIMIT 1",
+    ["%/4_img_4937.jpeg%"],
+  );
+  const row = result.rows[0] as unknown as { src: string } | undefined;
+  return row?.src ? versionedImageUrl(row.src) : null;
+}
+
+export async function getTestimonials(): Promise<Testimonial[]> {
+  const rowsResult = await query(
+    "SELECT id, author, initials, review_date, quote, rating FROM testimonials WHERE published = 1 ORDER BY sort, id",
+  );
+  const rows = rowsResult.rows as unknown as TestimonialRow[];
 
   return rows.map((row) => ({
     id: row.id,
@@ -232,13 +238,11 @@ export function getTestimonials(): Testimonial[] {
   }));
 }
 
-export function getSocialLinks(): SocialLink[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      "SELECT id, label, href, icon, sort, active FROM social_links WHERE active = 1 ORDER BY sort, id",
-    )
-    .all() as {
+export async function getSocialLinks(): Promise<SocialLink[]> {
+  const rowsResult = await query(
+    "SELECT id, label, href, icon, sort, active FROM social_links WHERE active = 1 ORDER BY sort, id",
+  );
+  const rows = rowsResult.rows as unknown as {
     id: number;
     label: string;
     href: string;
@@ -259,38 +263,34 @@ export function getSocialLinks(): SocialLink[] {
 
 export type { SiteContent };
 
-export function getEventTypes(): string[] {
-  const db = getDb();
-  const rows = db.prepare("SELECT label FROM event_types ORDER BY sort, id").all() as {
-    label: string;
-  }[];
+export async function getEventTypes(): Promise<string[]> {
+  const rowsResult = await query("SELECT label FROM event_types ORDER BY sort, id");
+  const rows = rowsResult.rows as unknown as { label: string }[];
   return rows.map((row) => row.label);
 }
 
-export function getThemes(): Theme[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      "SELECT id, name, primary_color, primary_foreground, secondary_color, secondary_foreground, background, surface, muted, muted_foreground, border, gold, overlay, blush, is_default, sort FROM themes ORDER BY sort, id",
-    )
-    .all() as {
-      id: number;
-      name: string;
-      primary_color: string;
-      primary_foreground: string;
-      secondary_color: string;
-      secondary_foreground: string;
-      background: string;
-      surface: string;
-      muted: string;
-      muted_foreground: string;
-      border: string;
-      gold: string;
-      overlay: string;
-      blush: string;
-      is_default: number;
-      sort: number;
-    }[];
+export async function getThemes(): Promise<Theme[]> {
+  const rowsResult = await query(
+    "SELECT id, name, primary_color, primary_foreground, secondary_color, secondary_foreground, background, surface, muted, muted_foreground, border, gold, overlay, blush, is_default, sort FROM themes ORDER BY sort, id",
+  );
+  const rows = rowsResult.rows as unknown as {
+    id: number;
+    name: string;
+    primary_color: string;
+    primary_foreground: string;
+    secondary_color: string;
+    secondary_foreground: string;
+    background: string;
+    surface: string;
+    muted: string;
+    muted_foreground: string;
+    border: string;
+    gold: string;
+    overlay: string;
+    blush: string;
+    is_default: number;
+    sort: number;
+  }[];
 
   return rows.map((row) => ({
     id: row.id,
@@ -312,72 +312,110 @@ export function getThemes(): Theme[] {
   }));
 }
 
-export function getDefaultTheme(): Theme | null {
-  const db = getDb();
-  const row = db
-    .prepare(
-      "SELECT id, name, primary_color, primary_foreground, secondary_color, secondary_foreground, background, surface, muted, muted_foreground, border, gold, overlay, blush, is_default, sort FROM themes WHERE is_default = 1 LIMIT 1",
-    )
-    .get() as {
-      id: number;
-      name: string;
-      primary_color: string;
-      primary_foreground: string;
-      secondary_color: string;
-      secondary_foreground: string;
-      background: string;
-      surface: string;
-      muted: string;
-      muted_foreground: string;
-      border: string;
-      gold: string;
-      overlay: string;
-      blush: string;
-      is_default: number;
-      sort: number;
-    } | null;
-
-  if (!row) return null;
-
-  return {
-    id: row.id,
-    name: row.name,
-    primaryColor: row.primary_color,
-    primaryForeground: row.primary_foreground,
-    secondaryColor: row.secondary_color,
-    secondaryForeground: row.secondary_foreground,
-    background: row.background,
-    surface: row.surface,
-    muted: row.muted,
-    mutedForeground: row.muted_foreground,
-    border: row.border,
-    gold: row.gold,
-    overlay: row.overlay,
-    blush: row.blush,
-    isDefault: row.is_default === 1,
-    sort: row.sort,
-  };
+export async function getDefaultTheme(): Promise<Theme | null> {
+  // For backward compatibility, return the web app's default theme
+  return getAppDefaultTheme("web");
 }
 
-export function getContent(): SiteContent {
-  const db = getDb();
-  const rows = db.prepare("SELECT key, value FROM content").all() as {
-    key: string;
-    value: string;
-  }[];
+export async function getAppDefaultTheme(appId: "web" | "android" | "ios"): Promise<Theme | null> {
+  try {
+    const result = await query(
+      `SELECT t.* FROM themes t
+       JOIN app_themes at ON t.id = at.default_theme_id
+       WHERE at.app_id = ?
+       LIMIT 1`,
+      [appId]
+    );
+    const row = result.rows[0] as Record<string, unknown>;
+    if (!row) return null;
+
+    // Ensure all required fields exist
+    if (!row['name'] || !row['id']) return null;
+
+    return {
+      id: row['id'] as number,
+      name: row['name'] as string,
+      primaryColor: (row['primary_color'] as string) || "",
+      primaryForeground: (row['primary_foreground'] as string) || "",
+      secondaryColor: (row['secondary_color'] as string) || "",
+      secondaryForeground: (row['secondary_foreground'] as string) || "",
+      background: (row['background'] as string) || "",
+      surface: (row['surface'] as string) || "",
+      muted: (row['muted'] as string) || "",
+      mutedForeground: (row['muted_foreground'] as string) || "",
+      border: (row['border'] as string) || "",
+      gold: (row['gold'] as string) || "",
+      overlay: (row['overlay'] as string) || "",
+      blush: (row['blush'] as string) || "",
+      isDefault: row['is_default'] === 1,
+      sort: (row['sort'] as number) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getContent(): Promise<SiteContent> {
+  const result = await query("SELECT key, value FROM content WHERE key NOT IN (?, ?, ?) ", [
+    "settings.telegram_bot_token",
+    "settings.twilio_auth_token",
+    "settings.email_pass",
+  ]);
+  const rows = result.rows as unknown as { key: string; value: string }[];
   return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 }
 
+export async function getTelegramClientSettings() {
+  const keys = [
+    "settings.telegram_notifications",
+    "settings.telegram_contact_notifications",
+    "settings.telegram_review_notifications",
+    "settings.telegram_bot_token",
+    "settings.telegram_chat_id",
+  ];
+  const result = await query(
+    `SELECT key, value FROM content WHERE key IN (${keys.map(() => "?").join(",")})`,
+    keys,
+  );
+  const values = new Map(result.rows.map((row) => [String(row["key"]), String(row["value"] ?? "").trim()]));
+  return {
+    enabled: values.get(keys[0]!) === "1",
+    contactEnabled: values.get(keys[1]!) === "1",
+    reviewEnabled: values.get(keys[2]!) === "1",
+    botToken: values.get(keys[3]!) ?? "",
+    chatId: values.get(keys[4]!) ?? "",
+  };
+}
+
 export function getEmailNotificationsEnabled(): boolean {
-  const db = getDb();
+  return true; // Default to true for safety
+}
+
+export async function getEmailConfig(): Promise<{
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+}> {
+  const keys = [
+    "settings.email_host",
+    "settings.email_port",
+    "settings.email_user",
+    "settings.email_pass",
+  ];
   try {
-    const row = db
-      .prepare(
-        "SELECT value FROM content WHERE key = 'settings.email_notifications' LIMIT 1",
-      )
-      .get() as { value: string } | undefined;
-    return row?.value === "1";
+    const result = await query(
+      `SELECT key, value FROM content WHERE key IN (${keys.map(() => "?").join(",")})`,
+      keys,
+    );
+    const values = new Map(result.rows.map((row) => [String(row["key"]), String(row["value"] ?? "").trim()]));
+    return {
+      host: values.get(keys[0]!) ?? "",
+      port: Number.parseInt(values.get(keys[1]!) ?? "587", 10) || 587,
+      user: values.get(keys[2]!) ?? "",
+      pass: values.get(keys[3]!) ?? "",
+    };
   } catch {
-    return true; // Default to true for safety
+    return { host: "", port: 587, user: "", pass: "" };
   }
 }

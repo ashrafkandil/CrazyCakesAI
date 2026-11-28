@@ -7,13 +7,13 @@ and it answers out loud, opens the right gallery category or page, and pre-fills
 
 ## Quick start (local dev)
 
-1. Get a free API key at <https://aistudio.google.com/apikey> (sign in with a Google account).
-2. Copy the example env file and paste your key:
+1. Get a Gemini API key at <https://aistudio.google.com/apikey> (sign in with a Google account).
+2. Store it in the Turso `content` table with the key `GEMINI_API_KEY`.
+3. Configure the Turso connection in `.env.local`:
    ```sh
    cp .env.example .env.local
-   # edit .env.local → GEMINI_API_KEY=your-key
    ```
-3. Seed the database and start the site:
+4. Seed the database and start the site:
    ```sh
    bun install
    bun run db:seed
@@ -77,13 +77,13 @@ browser.
 ## Troubleshooting
 
 Open <http://localhost:3000/api/assistant> while `bun run dev` is running. It reports whether
-`GEMINI_API_KEY` is loaded and which Gemini models work with your key. In dev, chat errors also show
+the `GEMINI_API_KEY` Turso row is loaded and which Gemini models work with the key. In dev, chat errors also show
 the exact reason from Gemini.
 
 | Problem                | Fix                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------ |
-| "isn't set up yet"     | Add `GEMINI_API_KEY` to `.env.local`, then **stop and restart** `bun run dev`        |
-| "rejected the API key" | Create a new key at aistudio.google.com/apikey                                       |
+| "isn't set up yet"     | Add a valid `GEMINI_API_KEY` value to the Turso `content` table, then restart the server |
+| "rejected the API key" | Replace the Turso row value with a valid key from aistudio.google.com/apikey and restart |
 | "free-tier limit"      | Wait a minute; the free tier limits requests per minute and day                      |
 | Mic does nothing       | Allow the microphone (icon left of the address bar) and check the OS mic isn't muted |
 | No voice               | Check the 🔊 button in the chat header and your device volume                        |

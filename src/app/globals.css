@@ -98,8 +98,8 @@
   --color-overlay: rgba(0, 0, 0, 0.25);
   --color-overlay-soft: rgba(0, 0, 0, 0.15);
   --color-overlay-strong: rgba(0, 0, 0, 0.4);
-  --color-footer: #4a2c2e;
-  --color-footer-foreground: #fdf8f8;
+  --color-footer: #231716;
+  --color-footer-foreground: #f8efef;
   --color-chart-1: #e8b4b8;
   --color-chart-2: #c8b6e8;
   --color-chart-3: #7dd3c0;
@@ -113,6 +113,45 @@
   --color-sidebar-accent-foreground: #4a2c2e;
   --color-sidebar-border: #e8b4b8;
   --color-sidebar-ring: #e8b4b8;
+
+  /* Tailwind v4 semantic utilities read these tokens. Keep aliases connected
+     to the theme variables updated by theme-context.tsx. */
+  --background: var(--color-background);
+  --foreground: var(--color-foreground);
+  --card: var(--color-card);
+  --card-foreground: var(--color-card-foreground);
+  --popover: var(--color-popover);
+  --popover-foreground: var(--color-popover-foreground);
+  --primary: var(--color-primary);
+  --primary-foreground: var(--color-primary-foreground);
+  --secondary: var(--color-secondary);
+  --secondary-foreground: var(--color-secondary-foreground);
+  --muted: var(--color-muted);
+  --muted-foreground: var(--color-muted-foreground);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-accent-foreground);
+  --destructive: var(--color-destructive);
+  --destructive-foreground: var(--color-destructive-foreground);
+  --border: var(--color-border);
+  --input: var(--color-input);
+  --ring: var(--color-ring);
+  --chart-1: var(--color-chart-1);
+  --chart-2: var(--color-chart-2);
+  --chart-3: var(--color-chart-3);
+  --chart-4: var(--color-chart-4);
+  --chart-5: var(--color-chart-5);
+  --sidebar: var(--color-sidebar);
+  --sidebar-foreground: var(--color-sidebar-foreground);
+  --sidebar-primary: var(--color-sidebar-primary);
+  --sidebar-primary-foreground: var(--color-sidebar-primary-foreground);
+  --sidebar-accent: var(--color-sidebar-accent);
+  --sidebar-accent-foreground: var(--color-sidebar-accent-foreground);
+  --sidebar-border: var(--color-sidebar-border);
+  --sidebar-ring: var(--color-sidebar-ring);
+  --overlay-soft: var(--color-overlay-soft);
+  --overlay-strong: var(--color-overlay-strong);
+  --footer: var(--color-footer);
+  --footer-foreground: var(--color-footer-foreground);
 }
 
 .dark {
@@ -168,7 +207,7 @@
     position: fixed;
     z-index: 0;
     inset: 0;
-    background-image: url("/assets/crazy/logo.png");
+  background-image: url("/assets/crazy/logo.png");
     background-repeat: repeat;
     background-size: 88px 88px;
     content: "";
@@ -179,6 +218,18 @@
   body > * {
     position: relative;
     z-index: 1;
+  }
+
+  .gallery-tile-watermark {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    background-color: var(--color-muted);
+    background-image: url("/assets/crazy/logo.png");
+    background-repeat: repeat;
+    background-size: 88px 88px;
+    opacity: 0.055;
   }
 
   button,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getWritableDb } from "@/lib/db";
+import { execute } from "@/lib/db";
 
 /**
  * POST /api/reviews — save a visitor-submitted review.
@@ -44,25 +44,14 @@ export async function POST(request: Request) {
   }
   const { author, quote, rating } = parsed.data;
 
-  let db;
   try {
-    db = getWritableDb();
-  } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Database unavailable." },
-      { status: 503 },
-    );
-  }
-
-  try {
-    db.prepare(
+    await execute(
       `INSERT INTO testimonials (author, initials, review_date, quote, rating, published, sort)
        VALUES (?, ?, ?, ?, ?, 0, 0)`,
-    ).run(author, initialsFor(author), today(), quote, rating);
+      [author, initialsFor(author), today(), quote, rating],
+    );
   } catch {
     return Response.json({ error: "Could not save your review. Please try again." }, { status: 500 });
-  } finally {
-    db.close();
   }
 
   return Response.json({ ok: true }, { status: 201 });

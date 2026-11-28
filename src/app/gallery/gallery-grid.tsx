@@ -46,16 +46,7 @@ export function GalleryGrid({
             onClick={() => setActiveIndex(index)}
             className="group relative aspect-[4/3] overflow-hidden rounded-lg border-2 border-foreground/70 bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-[0.08]"
-              style={{
-                backgroundImage: "url('/assets/crazy/logo.png')",
-                backgroundPosition: "center",
-                backgroundRepeat: "repeat",
-                backgroundSize: "64px 64px",
-              }}
-            />
+            <span aria-hidden="true" className="gallery-tile-watermark" />
             <Image
               src={item.src}
               alt={item.alt}
