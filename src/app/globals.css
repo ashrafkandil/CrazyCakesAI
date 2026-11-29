@@ -214,6 +214,7 @@
     inset: 0;
     pointer-events: none;
     background-color: var(--color-muted);
+    opacity: 0.055;
   }
 
   button,

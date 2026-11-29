@@ -1,4 +1,4 @@
-import { db, query, execute } from "@/lib/db";
+import { query, execute } from "@/lib/db";
 import type { SiteContent } from "@/lib/content";
 import { versionedImageUrl } from "@/lib/image-url";
 
