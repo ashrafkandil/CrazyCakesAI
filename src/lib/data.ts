@@ -40,7 +40,6 @@ export type GalleryVideo = {
   src: string;
   title: string;
   sort: number;
-  categoryTitle: string;
 };
 
 export type Testimonial = {
@@ -89,7 +88,6 @@ type VideoRow = {
   src: string;
   title: string;
   sort: number;
-  categoryTitle: string;
 };
 
 type TestimonialRow = {
@@ -100,6 +98,14 @@ type TestimonialRow = {
   quote: string;
   rating: number;
 };
+
+/** Display fallback for a video with an empty title: the filename without extension. */
+function videoDisplayName(src: string): string {
+  const lastSegment = src.split("/").pop() ?? src;
+  const decoded = decodeURIComponent(lastSegment);
+  const name = decoded.replace(/\.[^./]+$/, "");
+  return name || src;
+}
 
 function clampPage(value: number | undefined, pageCount: number) {
   if (!Number.isFinite(value) || !value || value < 1) return 1;
@@ -185,19 +191,17 @@ export async function getGallery(
   }));
 
   const videoRowsResult = await query(
-    `SELECT v.id, v.src, v.title, v.sort, c.title AS categoryTitle
-     FROM videos v JOIN categories c ON c.id = v.category_id
+    `SELECT v.id, v.src, v.title, v.sort
+     FROM videos v
      ORDER BY v.sort, v.id`,
     []
   );
   const videoRows = videoRowsResult.rows as unknown as VideoRow[];
-
   const videos: GalleryVideo[] = videoRows.map((row) => ({
     id: row.id,
     src: versionedImageUrl(row.src),
-    title: row.title,
+    title: (row.title ?? "").trim() || videoDisplayName(row.src),
     sort: row.sort,
-    categoryTitle: row.categoryTitle,
   }));
 
   return {
