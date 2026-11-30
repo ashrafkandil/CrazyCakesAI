@@ -89,7 +89,7 @@ export function VideoGrid({ videos, labels }: { videos: GalleryVideo[]; labels: 
               playsInline
             />
             <figcaption className="mt-4 text-center text-sm text-primary-foreground">
-              {active.title} · {active.categoryTitle}
+              {active.title}
             </figcaption>
             <div className="mt-4 flex justify-center gap-3">
               <button

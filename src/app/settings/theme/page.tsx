@@ -7,7 +7,6 @@ export default function ThemeSelectionPage() {
   return (
     <main className="mx-auto min-h-[70vh] max-w-4xl px-5 py-12">
       <h1 className="font-serif text-3xl font-bold text-primary">Choose a theme</h1>
-      <p className="mt-2 text-muted-foreground">Your selection applies to the website.</p>
       {loading ? <p className="mt-8">Loading themes…</p> : (
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {themes.map((theme) => (
