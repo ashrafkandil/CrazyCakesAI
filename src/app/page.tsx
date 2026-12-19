@@ -102,7 +102,7 @@ export default async function HomePage() {
                       alt={item.alt}
                       fill
                       sizes="(max-width: 640px) 100vw, 50vw"
-                      className="object-cover"
+                      className="bg-muted object-contain"
                       loading="lazy"
                     />
                   )}
