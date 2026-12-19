@@ -1,4 +1,3 @@
-// ArrowRight was previously used in the hero section and is no longer needed.
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -9,7 +8,7 @@ import { HeroCarousel } from "@/app/hero-carousel";
 import { SectionHeading } from "@/app/section-heading";
 import { heroImages } from "@/app/site-data";
 import { text } from "@/lib/content";
-import { getContent, getGallery } from "@/lib/data";
+import { getContent } from "@/lib/data";
 import { versionedImageUrl } from "@/lib/image-url";
 
 export const metadata: Metadata = {
@@ -24,6 +23,8 @@ export const metadata: Metadata = {
   },
   alternates: { canonical: "/" },
 };
+
+export const dynamic = "force-dynamic";
 
 const destinationConfig = [
   {
@@ -45,49 +46,42 @@ const destinationConfig = [
 ];
 
 export default async function HomePage() {
-  const [content, gallery] = await Promise.all([
-    getContent(),
-    getGallery({ pageSize: 8, shuffleSeed: "home-images" }),
-  ]);
-  const destinations = destinationConfig.map((item, index) => ({
-      ...item,
-      image: gallery.images[index + 4]?.src ?? null,
-      title: text(content, `home.card.${item.id}.title`),
-      alt: text(content, `home.card.${item.id}.alt`),
-      blurb: text(content, `home.card.${item.id}.blurb`),
+  const content = await getContent();
+  const destinations = destinationConfig.map((item) => ({
+    ...item,
+    image: versionedImageUrl(text(content, `home.card.${item.id}.image`)),
+    title: text(content, `home.card.${item.id}.title`),
+    alt: text(content, `home.card.${item.id}.alt`),
+    blurb: text(content, `home.card.${item.id}.blurb`),
   }));
 
-   return (
-       <>
-       <HeroCarousel images={heroImages} />
+  return (
+    <>
+      <HeroCarousel images={heroImages} />
 
       {/* Hero text section moved below the carousel */}
-       <section className="bg-transparent px-5 py-6 sm:py-6">
-          <div className="mx-auto max-w-4xl text-center text-primary">
-           <h1 className="whitespace-nowrap font-script text-4xl leading-tight sm:text-6xl lg:text-7xl">
-             {text(content, "home.hero.title")}
-           </h1>
-            <p className="mx-auto mt-6 max-w-2xl font-serif text-xs uppercase tracking-[0.21em] sm:text-sm">
-             {text(content, "home.hero.tagline")}
-           </p>
-           <p className="mx-auto mt-5 max-w-3xl text-base leading-7 sm:text-lg">
+      <section className="bg-transparent px-5 py-6 sm:py-6">
+        <div className="mx-auto max-w-4xl text-center text-primary">
+          <h1 className="whitespace-nowrap font-script text-4xl leading-tight sm:text-6xl lg:text-7xl">
+            {text(content, "home.hero.title")}
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl font-serif text-xs uppercase tracking-[0.21em] sm:text-sm">
+            {text(content, "home.hero.tagline")}
+          </p>
+          <p className="mx-auto mt-5 max-w-3xl text-base leading-7 sm:text-lg">
             {text(content, "home.hero.body")}
-           </p>
+          </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild size="lg">
               <Link href="/gallery">{text(content, "home.hero.cta.gallery")}</Link>
             </Button>
-             <Button
-               asChild
-               size="lg"
-               variant="default"
-             >
-               <Link href="/contact">{text(content, "home.hero.cta.contact")}</Link>
-             </Button>
-         </div>
-       </div>
-     </section>
-       <section className="bg-transparent px-5 py-6 sm:py-6">
+            <Button asChild size="lg" variant="default">
+              <Link href="/contact">{text(content, "home.hero.cta.contact")}</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+      <section className="bg-transparent px-5 py-6 sm:py-6">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
             title={text(content, "home.teaser.title")}
@@ -104,7 +98,7 @@ export default async function HomePage() {
                 <div className="relative aspect-[16/9] w-full overflow-hidden">
                   {item.image && (
                     <Image
-                      src={versionedImageUrl(item.image)}
+                      src={item.image}
                       alt={item.alt}
                       fill
                       sizes="(max-width: 640px) 100vw, 50vw"
@@ -130,7 +124,7 @@ export default async function HomePage() {
             </Button>
           </div>
         </div>
-       </section>
-     </>
+      </section>
+    </>
   );
 }
